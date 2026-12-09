@@ -1,0 +1,392 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Counselage Internship Assistant</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f1f5fb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 15px;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 650px;
+            height: 85vh;
+            min-height: 450px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.12);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: #173b70;
+            color: white;
+            padding: 22px;
+            text-align: center;
+        }
+
+        .header h2 {
+            margin: 0 0 7px;
+        }
+
+        .header p {
+            margin: 0;
+            font-size: 13px;
+            color: #dce8f8;
+        }
+
+        .clear-btn {
+            margin-top: 12px;
+            background: white;
+            color: #173b70;
+            padding: 8px 15px;
+            border-radius: 7px;
+        }
+
+        #messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 15px;
+            margin: 12px 0;
+            border-radius: 12px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .user {
+            background: #173b70;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 3px;
+        }
+
+        .bot {
+            background: #edf2f9;
+            color: #24344d;
+            margin-right: auto;
+            border-bottom-left-radius: 3px;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 10px;
+            padding: 15px;
+            border-top: 1px solid #e5eaf1;
+        }
+
+        input {
+            flex: 1;
+            min-width: 0;
+            padding: 13px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: #173b70;
+        }
+
+        button {
+            background: #173b70;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 9px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .speak-btn {
+            margin: 0 0 12px;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+
+        @media (max-width: 500px) {
+            .chat-container {
+                height: 90vh;
+            }
+
+            .message {
+                max-width: 90%;
+            }
+
+            .input-area {
+                gap: 6px;
+                padding: 10px;
+            }
+
+            .input-area button {
+                padding: 10px 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="chat-container">
+
+    <div class="header">
+        <h2>Cloud Counselage</h2>
+        <p>Internship FAQ Assistant | Online</p>
+
+        <button onclick="clearChat()" class="clear-btn">
+            Clear Chat
+        </button>
+    </div>
+
+    <div id="messages">
+        <div class="message bot">
+            Hello! Welcome to Cloud Counselage.
+            I am your Internship FAQ Assistant.
+            How can I help you today?
+        </div>
+    </div>
+
+    <div class="input-area">
+        <input
+            id="question"
+            type="text"
+            placeholder="Ask your internship question..."
+            onkeydown="if(event.key === 'Enter') sendMessage()"
+        >
+
+        <button id="micButton" onclick="startVoiceRecognition()">
+            🎤
+        </button>
+
+        <button id="sendBtn" onclick="sendMessage()">
+            Send
+        </button>
+    </div>
+
+</div>
+
+<script>
+
+// Generate session ID
+let sessionId = localStorage.getItem("chatSessionId");
+
+if (!sessionId) {
+    sessionId = crypto.randomUUID();
+    localStorage.setItem("chatSessionId", sessionId);
+}
+
+
+// Text-to-Speech Function
+function speakText(text, button) {
+
+    if (!("speechSynthesis" in window)) {
+        alert("Text-to-Speech is not supported in this browser.");
+        return;
+    }
+
+    // Stop previous speech
+    window.speechSynthesis.cancel();
+
+    const speech = new SpeechSynthesisUtterance(text);
+
+    speech.lang = "en-IN";
+    speech.rate = 1;
+    speech.pitch = 1;
+
+    speech.onstart = function () {
+        button.textContent = "🔊 Speaking...";
+    };
+
+    speech.onend = function () {
+        button.textContent = "🔊 Listen";
+    };
+
+    speech.onerror = function () {
+        button.textContent = "🔊 Listen";
+    };
+
+    window.speechSynthesis.speak(speech);
+}
+
+
+// Main Chat Function
+async function sendMessage() {
+
+    const input = document.getElementById("question");
+    const messages = document.getElementById("messages");
+    const button = document.getElementById("sendBtn");
+
+    const question = input.value.trim();
+
+    if (!question || button.disabled) return;
+
+    // Display user message
+    const userMessage = document.createElement("div");
+    userMessage.className = "message user";
+    userMessage.textContent = question;
+
+    messages.appendChild(userMessage);
+
+    input.value = "";
+
+    button.disabled = true;
+    button.textContent = "Sending...";
+
+    // Typing indicator
+    const typing = document.createElement("div");
+    typing.className = "message bot";
+    typing.textContent = "Typing...";
+
+    messages.appendChild(typing);
+    messages.scrollTop = messages.scrollHeight;
+
+    try {
+
+        const response = await fetch("/chat", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                message: question,
+                session_id: sessionId
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Server error");
+        }
+
+        const data = await response.json();
+
+        const answer = data.answer || "Sorry, no answer received.";
+
+        // Display chatbot answer
+        typing.textContent = answer;
+
+        // Create Listen button
+        const speakButton = document.createElement("button");
+
+        speakButton.className = "speak-btn";
+        speakButton.textContent = "🔊 Listen";
+
+        speakButton.onclick = function () {
+            speakText(answer, speakButton);
+        };
+
+        messages.appendChild(speakButton);
+
+    } catch (error) {
+
+        typing.textContent =
+            "Unable to connect. Please try again.";
+
+        console.error("Chat error:", error);
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "Send";
+
+        input.focus();
+        messages.scrollTop = messages.scrollHeight;
+    }
+}
+
+
+// Clear Chat Function
+function clearChat() {
+
+    // Stop any ongoing speech
+    if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+    }
+
+    const messages = document.getElementById("messages");
+
+    messages.innerHTML = `
+        <div class="message bot">
+            Hello! Welcome to Cloud Counselage.
+            I am your Internship FAQ Assistant.
+            How can I help you today?
+        </div>
+    `;
+}
+
+
+// Voice Recognition Function
+function startVoiceRecognition() {
+
+    const SpeechRecognition =
+        window.SpeechRecognition ||
+        window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+        alert(
+            "Voice recognition is not supported. Please use Chrome or Edge."
+        );
+        return;
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = "en-IN";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = function () {
+        document.getElementById("micButton").innerText =
+            "🔴 Listening...";
+    };
+
+    recognition.onresult = function (event) {
+
+        const voiceText = event.results[0][0].transcript;
+
+        document.getElementById("question").value = voiceText;
+
+        // Automatically send voice question
+        sendMessage();
+    };
+
+    recognition.onerror = function (event) {
+        alert("Voice recognition error: " + event.error);
+    };
+
+    recognition.onend = function () {
+        document.getElementById("micButton").innerText = "🎤";
+    };
+
+    recognition.start();
+}
+
+</script>
+
+</body>
+</html>
